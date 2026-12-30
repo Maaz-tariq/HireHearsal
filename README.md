@@ -1,8 +1,8 @@
-# 💻 Hirehearsal - A interview prep helper based on the resume you submitted
+# 💻 HireHearsal - An interview prep helper based on the resume you submit
 
 HireHearsal is a full-stack AI app that compares your resume with a job description and builds a personalised interview plan: match score, likely questions with model answers, skill gaps, a day-wise roadmap and a tailored resume PDF.
 
-<!-- Add your live link here: **🌐 Live demo:** https://your-frontend.onrender.com -->
+[<!-- Add your live link here: **🌐 Live demo:** https://your-frontend.onrender.com -->](https://hirehearsal-1.onrender.com/)
 
 <p align="center">
   <img src="./images/landingpage.png" width="850" alt="Landing page"/>
@@ -136,6 +136,9 @@ PORT=3000
 ```env
 VITE_API_URL=http://localhost:3000
 ```
+
+
+> **Note:** The `localhost` URLs above are only for running the app on your own computer. In production on Render, set `FRONTEND_URL` (backend) to your deployed frontend URL and `VITE_API_URL` (frontend) to your deployed backend URL. Set `NODE_ENV=production` on the backend, and redeploy the frontend after changing `VITE_API_URL`.
 
 ### Run
 ```bash
