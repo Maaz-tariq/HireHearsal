@@ -24,7 +24,8 @@ HireHearsal is a full-stack AI app that compares your resume with a job descript
 - [Credits](#-credits)
 
 ## ✨ Features
-- 🔐 **Secure auth:** bcrypt password hashing, JWT in an HTTP-only cookie (1 day), token blacklisting on logout
+- 🔐 **Secure auth:** bcrypt password hashing, JWT in an HTTP-only cookie (1 day), Redis-backed token blacklisting on logout with dynamic TTL
+- 🚦 **AI rate limiting:** Redis fixed-window throttling (5 requests / 10 min per user) on report & resume PDF generation with HTTP `429` + `Retry-After`
 - 🎯 **Match score** from 0 to 100 for the target role
 - 💬 **Technical and behavioral questions**, each with the interviewer's intention and a model answer
 - 🧩 **Skill gaps** rated low, medium or high
@@ -53,6 +54,7 @@ HireHearsal is a full-stack AI app that compares your resume with a job descript
 | Frontend | React 19, Vite 7, React Router 7, Axios, Sass |
 | Backend | Node.js, Express 5 |
 | Database | MongoDB, Mongoose 9 |
+| Cache / Rate Limiting | Redis (`ioredis`) |
 | Auth | JWT, bcryptjs, cookie-parser |
 | AI | Google Gemini (`@google/genai`), Groq fallback |
 | Files and validation | multer, pdf-parse, Puppeteer, Zod |
@@ -62,6 +64,7 @@ HireHearsal is a full-stack AI app that compares your resume with a job descript
 flowchart LR
     U[User] --> F[React frontend]
     F -->|REST + cookie| A[Express API]
+    A --> C[(Redis)]
     A --> M[(MongoDB)]
     A --> P[pdf-parse]
     A --> G[Gemini]
@@ -69,7 +72,7 @@ flowchart LR
     A --> R[Puppeteer PDF]
 ```
 
-## ⚙️ How It Works
+## 🔧 How It Works
 
 ### Interview plan
 1. You sign in, paste a job description and upload a PDF resume (a self-description is optional).
@@ -92,10 +95,10 @@ HireHearsal/
 ├── Backend/
 │   ├── server.js
 │   └── src/
-│       ├── config/       # database connection
+│       ├── config/       # database, redis connection
 │       ├── controllers/  # auth, interview
-│       ├── middlewares/  # auth, file upload
-│       ├── models/       # user, interview report, token blacklist
+│       ├── middlewares/  # auth, rate limit, file upload
+│       ├── models/       # user, interview report
 │       ├── routes/       # auth, interview
 │       ├── services/     # AI and PDF generation
 │       └── app.js
@@ -111,6 +114,7 @@ HireHearsal/
 ### Prerequisites
 - Node.js 20.19+ or 22.12+
 - MongoDB (local or Atlas)
+- Redis (local via Docker Desktop, or Render Key Value / Upstash)
 - Google Gemini API key, and optionally a Groq API key
 
 ### Install
@@ -125,6 +129,7 @@ cd ../Frontend && npm install
 `Backend/.env`
 ```env
 MONGO_URI=your_mongodb_connection_string
+REDIS_URL=redis://localhost:6379    # optional locally (defaults to localhost:6379)
 JWT_SECRET=a_long_random_string
 GOOGLE_GENAI_API_KEY=your_gemini_key
 GROQ_API_KEY=your_groq_key          # optional
@@ -142,9 +147,11 @@ VITE_API_URL=http://localhost:3000
 
 ### Run
 ```bash
-# terminal 1
-cd Backend && node server.js
+# terminal 1 (Redis via Docker Desktop)
+docker run -d --name hirehearsal-redis -p 6379:6379 redis:7-alpine
 # terminal 2
+cd Backend && node server.js
+# terminal 3
 cd Frontend && npm run dev
 ```
 Open `http://localhost:5173`.
@@ -158,18 +165,18 @@ Protected routes need the `token` cookie set at register or login.
 | POST | `/api/auth/login` | ❌ | Log in (`email`, `password`) |
 | GET | `/api/auth/logout` | ❌ | Clear and blacklist the token |
 | GET | `/api/auth/get-me` | ✅ | Current user |
-| POST | `/api/interview/` | ✅ | Generate a report (form data: `resume`, `jobDescription`, `selfDescription`) |
+| POST | `/api/interview/` | ✅ | Generate a report (form data: `resume`, `jobDescription`, `selfDescription`) — *rate limited: 5 req / 10 min* |
 | GET | `/api/interview/` | ✅ | List your reports |
 | GET | `/api/interview/report/:interviewId` | ✅ | Get one report |
-| POST | `/api/interview/resume/pdf/:interviewReportId` | ✅ | Download the tailored resume PDF |
+| POST | `/api/interview/resume/pdf/:interviewReportId` | ✅ | Download the tailored resume PDF — *rate limited: 5 req / 10 min* |
 
-## ☁️ Deployment (Render)
+## 🌐 Deployment (Render)
 
 **Backend (Web Service)**
 - Root directory: `Backend`
 - Build command: `npm install`
 - Start command: `node server.js`
-- Set the backend variables above, with `NODE_ENV=production` and `FRONTEND_URL` set to the frontend URL
+- Set the backend variables above, with `NODE_ENV=production`, `FRONTEND_URL` set to the frontend URL, and `REDIS_URL` set to your managed Redis URL (Render Key Value or Upstash)
 - Puppeteer needs its Chrome download to be available at runtime; if PDF export fails, set `PUPPETEER_CACHE_DIR` to a folder inside the project
 
 **Frontend (Static Site)**
@@ -189,5 +196,5 @@ Protected routes need the `token` cookie set at register or login.
 - Puppeteer is memory-heavy on small instances
 - Planned: DOCX support, self-description-only plans
 
-## 😉😉😉
+## 🙌 Credits
 Built by [Maaz Tariq](https://github.com/Maaz-tariq)
