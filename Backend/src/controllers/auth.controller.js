@@ -1,7 +1,7 @@
 const userModel = require("../models/user.model")
 const bcrypt = require("bcryptjs")
 const jwt = require("jsonwebtoken")
-const tokenBlacklistModel = require("../models/blacklist.model")
+const { redis, isRedisReady } = require("../config/redis")
 
 const cookieOptions = {
     httpOnly: true,
@@ -101,8 +101,18 @@ async function loginUserController(req, res) {
 async function logoutUserController(req, res) {
     const token = req.cookies.token
 
-    if (token) {
-        await tokenBlacklistModel.create({ token })
+    if (token && isRedisReady()) {
+        try {
+            const decoded = jwt.decode(token)
+            const nowInSeconds = Math.floor(Date.now() / 1000)
+            const ttl = decoded?.exp ? decoded.exp - nowInSeconds : 86400
+
+            if (ttl > 0) {
+                await redis.set(`bl:${token}`, "1", "EX", ttl)
+            }
+        } catch (err) {
+            console.warn("Redis blacklist write failed on logout:", err.message)
+        }
     }
 
     res.clearCookie("token", cookieOptions)

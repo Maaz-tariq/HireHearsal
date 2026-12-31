@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken")
-const tokenBlacklistModel = require("../models/blacklist.model")
+const { redis, isRedisReady } = require("../config/redis")
 
 
 
@@ -13,29 +13,31 @@ async function authUser(req, res, next) {
         })
     }
 
-    const isTokenBlacklisted = await tokenBlacklistModel.findOne({
-        token
-    })
-
-    if (isTokenBlacklisted) {
-        return res.status(401).json({
-            message: "token is invalid"
-        })
-    }
-
+    let decoded
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET)
-
-        req.user = decoded
-
-        next()
-
+        decoded = jwt.verify(token, process.env.JWT_SECRET)
     } catch (err) {
-
         return res.status(401).json({
             message: "Invalid token."
         })
     }
+
+    if (isRedisReady()) {
+        try {
+            const isTokenBlacklisted = await redis.get(`bl:${token}`)
+
+            if (isTokenBlacklisted) {
+                return res.status(401).json({
+                    message: "token is invalid"
+                })
+            }
+        } catch (err) {
+            console.warn("Redis blacklist check failed (failing open):", err.message)
+        }
+    }
+
+    req.user = decoded
+    next()
 
 }
 

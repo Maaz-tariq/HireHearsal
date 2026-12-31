@@ -25,9 +25,12 @@ export const useInterview = () => {
         } catch (error) {
             console.log(error)
             const status = error?.response?.status
-            const message = status === 503 || status === 429
-                ? "The AI model is currently facing high traffic of requests. Please try again in a moment."
-                : (error?.response?.data?.message || "Something went wrong while generating your interview report.")
+            const serverMessage = error?.response?.data?.message
+            const message = status === 429
+                ? (serverMessage || "Too many requests. Please wait a few minutes before trying again.")
+                : status === 503
+                    ? "The AI model is currently facing high traffic of requests. Please try again in a moment."
+                    : (serverMessage || "Something went wrong while generating your interview report.")
             return { ok: false, status, message }
         } finally {
             setLoading(false)
@@ -77,6 +80,18 @@ export const useInterview = () => {
         }
         catch (error) {
             console.log(error)
+            const status = error?.response?.status
+            if (status === 429) {
+                let message = "Rate limit reached (5 requests per 10 minutes). Please try again shortly."
+                try {
+                    const text = await error.response.data.text()
+                    const parsed = JSON.parse(text)
+                    if (parsed?.message) message = parsed.message
+                } catch {
+                    // keep default message if blob cannot be parsed
+                }
+                alert(message)
+            }
         } finally {
             setLoading(false)
         }
